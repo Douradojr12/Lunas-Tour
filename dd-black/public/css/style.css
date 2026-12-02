@@ -362,8 +362,8 @@ footer .bottom { border-top: 1px solid var(--line); padding: 22px 0 30px; displa
 .demo-flag a { color: var(--gold); }
 
 /* revelação ao rolar */
-.reveal { opacity: 0; transform: translateY(28px); transition: opacity .9s, transform .9s cubic-bezier(.2,.8,.2,1); }
-.reveal.in { opacity: 1; transform: none; }
+.reveal { animation: rise .9s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes rise { from { opacity: 0; transform: translateY(24px); } }
 
 .skeleton { background: linear-gradient(90deg, var(--card) 0%, var(--card-2) 50%, var(--card) 100%); background-size: 200% 100%; animation: sk 1.4s infinite; border-radius: var(--radius); }
 @keyframes sk { to { background-position: -200% 0; } }
