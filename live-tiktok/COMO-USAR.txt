@@ -1,0 +1,41 @@
+GUERRA DE TIMES - jogo interativo para live do TikTok
+=====================================================
+
+COMO O JOGO FUNCIONA
+- Dois times (AZUL x VERMELHO) disputam um cristal no meio da tela.
+- Quem comenta vira um bonequinho na tela, com foto e nome (comente 1 = azul, 2 = vermelho).
+- Comentário, curtida, seguir e compartilhar empurram o cristal um pouco.
+- Presente empurra MUITO: bolas de fogo saem do bonequinho de quem mandou,
+  aparece um aviso gigante com a foto e o nome da pessoa e a tela treme.
+  Presente grande (ex.: Leão) = vitória na hora.
+- O bonequinho cresce conforme a pessoa ajuda; quem mais ajudou ganha a 👑.
+- Barra de HYPE: quando enche, ativa o FRENESI 2x (tudo vale dobrado por 20s).
+- Rodada de 3 minutos. No fim aparece o "REI DA RODADA" (quem mais ajudou).
+- Presente mandado durante a tela de vitória não se perde: o time começa a próxima rodada na frente.
+
+PRIMEIRA VEZ (no computador)
+1. Instale o Node.js (versão 20 ou mais nova): https://nodejs.org
+2. Abra o terminal nesta pasta (live-tiktok) e rode:
+     npm install
+
+TESTAR SEM LIVE
+     node server.mjs
+   Abra no navegador:  http://localhost:8080/?demo   (plateia falsa automática)
+   Ou http://localhost:8080 e use as teclas:
+     1 / 2  = alguém entra no time azul / vermelho
+     C = comentário   L = curtidas   F = seguir   S = compartilhar
+     G = rosas   M = presente médio   B = presente enorme   R = reiniciar rodada
+
+NA LIVE DE VERDADE
+1. Comece a live (TikTok LIVE Studio no PC, ou OBS se a sua conta tiver chave de transmissão).
+2. Rode, trocando pelo seu @ (sem o @):
+     node server.mjs seu_usuario
+   Ele espera a live abrir e conecta sozinho.
+3. No LIVE Studio / OBS, adicione uma fonte "Navegador" / "Link" com:
+     URL: http://localhost:8080
+     Tamanho: 1080 x 1920 (vertical)
+   (se a sua live for horizontal, use 1920x1080 que o jogo se ajusta no meio)
+
+AJUSTES
+No topo do arquivo jogo.html tem o bloco CFG: duração da rodada, força de cada
+ação, frases que aparecem no rodapé etc.
