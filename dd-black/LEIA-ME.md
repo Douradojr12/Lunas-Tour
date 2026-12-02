@@ -11,7 +11,19 @@ dd-black/
 └── data/              ← criada sozinha: db.json (produtos, pedidos, config) + uploads/ (fotos)
 ```
 
-## Testar agora (o jeito mais fácil)
+## Testar só no navegador (sem instalar nada)
+
+Funciona em qualquer computador, até no da empresa, usando o GitHub Codespaces (grátis para contas pessoais, até 60 horas por mês).
+
+1. Entre na sua conta do GitHub e abra: https://codespaces.new/Douradojr12/Lunas-Tour?ref=claude/adoring-clarke-to5u56
+2. Clique em **Create codespace** e espere de 1 a 3 minutos.
+3. A loja abre sozinha numa nova aba. Se o navegador bloquear, clique na aba **Portas** (Ports), depois no globo 🌐 ao lado da porta 3000.
+4. Para o painel, coloque `/admin` no fim do endereço. Senha: **ddblack123**
+5. Vá em **Importar → Yupoo** e cole o link do fornecedor.
+
+O codespace desliga sozinho depois de 30 minutos parado. Para voltar, acesse https://github.com/codespaces e abra o mesmo de novo: os produtos importados continuam lá.
+
+## Testar no seu computador
 
 1. Baixe o projeto: https://github.com/Douradojr12/Lunas-Tour/archive/refs/heads/claude/adoring-clarke-to5u56.zip e descompacte.
 2. Instale o Node.js (versão LTS) em https://nodejs.org/pt, se ainda não tiver.

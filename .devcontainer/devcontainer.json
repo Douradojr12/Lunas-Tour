@@ -1,0 +1,16 @@
+{
+  "name": "D&D Black - Loja",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-20-bookworm",
+  "containerEnv": {
+    "ADMIN_PASSWORD": "ddblack123",
+    "PORT": "3000"
+  },
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": { "label": "D&D Black", "onAutoForward": "openBrowser" }
+  },
+  "postAttachCommand": "cd dd-black && node server.js",
+  "customizations": {
+    "codespaces": { "openFiles": ["dd-black/LEIA-ME.md"] }
+  }
+}
