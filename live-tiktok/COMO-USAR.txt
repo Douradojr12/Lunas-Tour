@@ -13,7 +13,13 @@ COMO O JOGO FUNCIONA
 - Rodada de 3 minutos. No fim aparece o "REI DA RODADA" (quem mais ajudou).
 - Presente mandado durante a tela de vitória não se perde: o time começa a próxima rodada na frente.
 
-PRIMEIRA VEZ (no computador)
+JEITO FACIL
+- Windows: de dois cliques em INICIAR-JOGO.bat (ele instala tudo sozinho).
+- Mac: de dois cliques em iniciar-jogo-mac.command
+  (se o Mac bloquear: clique com o botao direito > Abrir).
+Depois e so seguir o passo 3 de "NA LIVE DE VERDADE" la embaixo.
+
+PRIMEIRA VEZ, JEITO MANUAL (no computador)
 1. Instale o Node.js (versão 20 ou mais nova): https://nodejs.org
 2. Abra o terminal nesta pasta (live-tiktok) e rode:
      npm install
