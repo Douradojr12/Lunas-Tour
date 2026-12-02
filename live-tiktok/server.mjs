@@ -61,6 +61,7 @@ function conectar() {
   conn.on(WebcastEvent.LIKE, (d) => enviar({ t: 'like', ...quem(d), count: d.likeCount || 1 }));
   conn.on(WebcastEvent.FOLLOW, (d) => enviar({ t: 'follow', ...quem(d) }));
   conn.on(WebcastEvent.SHARE, (d) => enviar({ t: 'share', ...quem(d) }));
+  conn.on(WebcastEvent.MEMBER, (d) => enviar({ t: 'member', ...quem(d) }));
 
   conn.on(WebcastEvent.GIFT, (d) => {
     const p = quem(d);

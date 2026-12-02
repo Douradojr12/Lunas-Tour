@@ -2,16 +2,30 @@ GUERRA DE TIMES - jogo interativo para live do TikTok
 =====================================================
 
 COMO O JOGO FUNCIONA
-- Dois times (AZUL x VERMELHO) disputam um cristal no meio da tela.
-- Quem comenta vira um bonequinho na tela, com foto e nome (comente 1 = azul, 2 = vermelho).
-- Comentário, curtida, seguir e compartilhar empurram o cristal um pouco.
-- Presente empurra MUITO: bolas de fogo saem do bonequinho de quem mandou,
-  aparece um aviso gigante com a foto e o nome da pessoa e a tela treme.
-  Presente grande (ex.: Leão) = vitória na hora.
-- O bonequinho cresce conforme a pessoa ajuda; quem mais ajudou ganha a 👑.
-- Barra de HYPE: quando enche, ativa o FRENESI 2x (tudo vale dobrado por 20s).
-- Rodada de 3 minutos. No fim aparece o "REI DA RODADA" (quem mais ajudou).
-- Presente mandado durante a tela de vitória não se perde: o time começa a próxima rodada na frente.
+- Dois times (AZUL x VERMELHO) disputam um cristal no meio da tela. Rodadas de 4 minutos.
+- Quem comenta vira um bonequinho com foto e nome (comente 1 = azul, 2 = vermelho).
+- Comentário, curtida, seguir e compartilhar empurram o cristal.
+- Cada tamanho de presente tem um efeito diferente:
+    pequeno (rosa)      -> bolas de energia saindo do bonequinho
+    10+ diamantes       -> chuva de meteoros
+    100+ diamantes      -> relâmpago + tela treme
+    1000+ diamantes     -> um DRAGÃO do time atravessa a tela cuspindo fogo
+    10000+ diamantes    -> INVOCAÇÃO SUPREMA (dragão gigante, raios e fogos)
+  Presente seguido mostra "COMBO x10" em cima da pessoa.
+- NÍVEIS: cada pessoa ganha XP e sobe de nível (Recruta, Soldado, Cavaleiro, Herói,
+  Campeão, Lenda, Imortal). O nível FICA SALVO pra próxima live, e quando a pessoa
+  volta aparece "fulano VOLTOU! Nv 12". Comentando !nivel a pessoa vê o próprio nível.
+- CHEFE: a cada 2 rodadas aparece um monstro (Dragão Sombrio, Golem de Lava, Kraken
+  Cósmico). Os dois times atacam juntos por 75s; a cada 12s ele ruge e se cura.
+  Quem der mais dano vira o "MATADOR DE CHEFE".
+- EVENTOS SURPRESA durante a rodada: Chuva de Curtidas 3x, Hora do Chat 3x,
+  Presentes em Dobro, Ajuda pra Quem Perde 2x.
+- METAS DA LIVE: barra amarela no topo com o que VOCÊ promete fazer quando a live
+  juntar pontos (dancinha, ler os nomes, fantasia...). Mude no bloco CFG do jogo.html.
+- HYPE: quando a barra enche, ativa o FRENESI 2x por 20s.
+- VIRADA: se um time que estava perdendo feio passa na frente, aparece "VIRADA!!!".
+- Fim da rodada: pódio com os 3 que mais ajudaram (o 1º é o REI DA RODADA).
+- Placar e metas do dia ficam salvos mesmo se a página recarregar.
 
 JEITO FACIL
 - Windows: de dois cliques em INICIAR-JOGO.bat (ele instala tudo sozinho).
@@ -30,7 +44,10 @@ TESTAR SEM LIVE
    Ou http://localhost:8080 e use as teclas:
      1 / 2  = alguém entra no time azul / vermelho
      C = comentário   L = curtidas   F = seguir   S = compartilhar
-     G = rosas   M = presente médio   B = presente enorme   R = reiniciar rodada
+     N = alguém chegou na live
+     G = rosas   M = meteoro   J = relâmpago   D = dragão   B = invocação suprema
+     E = evento surpresa agora   K = chamar o chefe   R = pular pra próxima rodada
+     Shift+Z = apagar placar, metas e níveis salvos (começar do zero)
 
 NA LIVE DE VERDADE
 1. Comece a live (TikTok LIVE Studio no PC, ou OBS se a sua conta tiver chave de transmissão).
