@@ -15,9 +15,12 @@ COMO O JOGO FUNCIONA
 - NÍVEIS: cada pessoa ganha XP e sobe de nível (Recruta, Soldado, Cavaleiro, Herói,
   Campeão, Lenda, Imortal). O nível FICA SALVO pra próxima live, e quando a pessoa
   volta aparece "fulano VOLTOU! Nv 12". Comentando !nivel a pessoa vê o próprio nível.
-- CHEFE: a cada 2 rodadas aparece um monstro (Dragão Sombrio, Golem de Lava, Kraken
-  Cósmico). Os dois times atacam juntos por 75s; a cada 12s ele ruge e se cura.
-  Quem der mais dano vira o "MATADOR DE CHEFE".
+- DESTAQUE DA LIVE: no topo da tela ficam 2 cartões fixos, com foto e nome:
+    💎 DESTAQUE DA LIVE  -> quem mais mandou presente hoje (em diamantes)
+    ❤️ REI DAS CURTIDAS  -> quem mais curtiu hoje
+  Quando alguém passa o líder aparece "NOVO DESTAQUE DA LIVE! fulano passou ciclano!"
+  com fogos, e a pessoa ganha um 💎 ou ❤️ em cima do bonequinho.
+  Os destaques ficam salvos o dia todo, mesmo se a página recarregar.
 - EVENTOS SURPRESA durante a rodada: Chuva de Curtidas 3x, Hora do Chat 3x,
   Presentes em Dobro, Ajuda pra Quem Perde 2x.
 - METAS DA LIVE: barra amarela no topo com o que VOCÊ promete fazer quando a live
@@ -46,8 +49,8 @@ TESTAR SEM LIVE
      C = comentário   L = curtidas   F = seguir   S = compartilhar
      N = alguém chegou na live
      G = rosas   M = meteoro   J = relâmpago   D = dragão   B = invocação suprema
-     E = evento surpresa agora   K = chamar o chefe   R = pular pra próxima rodada
-     Shift+Z = apagar placar, metas e níveis salvos (começar do zero)
+     E = evento surpresa agora   R = pular pra próxima rodada
+     Shift+Z = apagar placar, metas, destaques e níveis salvos (começar do zero)
 
 NA LIVE DE VERDADE
 1. Comece a live (TikTok LIVE Studio no PC, ou OBS se a sua conta tiver chave de transmissão).

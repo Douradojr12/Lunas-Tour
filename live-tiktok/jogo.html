@@ -16,10 +16,6 @@
 const CFG = {
   duracaoRodada: 240,          // segundos de cada rodada
   intervalo: 12,               // segundos da tela de vitoria
-  rodadasAteChefe: 2,          // a cada quantas rodadas aparece o CHEFE
-  duracaoChefe: 75,            // segundos para derrotar o chefe
-  chefeVidaBase: 80,           // vida do chefe = base + porPessoa * pessoas ativas
-  chefeVidaPorPessoa: 10,
   forca: {
     comentario: 0.8,
     like: 0.06,                // por curtida
@@ -48,7 +44,8 @@ const CFG = {
     '🌹 Rosa = ataque  •  🐉 presente grande = DRAGÃO',
     '🦁 Leão = VITÓRIA NA HORA',
     'Encha o HYPE e ative o FRENESI 2x 🔥',
-    'A cada 2 rodadas aparece um CHEFE 🐲 — todos juntos!',
+    '💎 Quem mais manda presente vira o DESTAQUE da live!',
+    '❤️ Quem mais curte ganha o trono de REI DAS CURTIDAS!',
     'Quem mais ajudar vira o REI DA RODADA 👑',
   ],
 };
@@ -81,11 +78,6 @@ const EVENTOS = [
   { nome: 'PRESENTES EM DOBRO', icone: '🎁', tipo: 'presente', mult: 2, cor: '#ffd23f' },
   { nome: 'AJUDA PRA QUEM PERDE', icone: '🆘', tipo: 'perdedor', mult: 2, cor: '#7cf29a' },
 ];
-const CHEFES = [
-  { nome: 'DRAGÃO SOMBRIO', cor: '#6d2bd9', cor2: '#2a0d63', olho: '#ff3b3b' },
-  { nome: 'GOLEM DE LAVA', cor: '#e0561b', cor2: '#5a1606', olho: '#ffe23b' },
-  { nome: 'KRAKEN CÓSMICO', cor: '#14b39a', cor2: '#06463d', olho: '#ff4dd2' },
-];
 
 // ---------------------------------- salvamento ----------------------------------
 const LS = {
@@ -96,6 +88,7 @@ let perfis = LS.get('gdt_perfis') || {};
 const HOJE = new Date().toDateString();
 let sessao = LS.get('gdt_sessao');
 if (!sessao || sessao.dia !== HOJE) sessao = { dia: HOJE, meta: 0, vit: [0, 0] };
+sessao.cont = sessao.cont || {};   // id -> [diamantes, curtidas] de hoje
 TIMES[0].vitorias = sessao.vit[0]; TIMES[1].vitorias = sessao.vit[1];
 let sujo = false;
 function salvar() {
@@ -111,17 +104,19 @@ function salvar() {
 setInterval(salvar, 5000);
 
 // ---------------------------------- estado ----------------------------------
-let fase = 'jogando';          // jogando | fim | chefe | chefeFim
-let rodada = 1, rodadasDesdeChefe = 0, nChefes = 0;
+let fase = 'jogando';          // jogando | fim
+let rodada = 1;
 let pos = 0, posVis = 0, guardado = 0;
-let tempo = CFG.duracaoRodada, fimTimer = 0, tempoChefe = 0, ultimoTick = 99;
+let tempo = CFG.duracaoRodada, fimTimer = 0, ultimoTick = 99;
 let vencedor = -1, podio = [], stats = { presentes: 0, curtidas: 0, comentarios: 0 };
 let hype = 0, frenesi = 0, tremor = 0, flash = 0, flashCor = '#fff';
 let evento = null, eventoT = 0, proxEvento = 45;
 let metaPontos = sessao.meta || 0, metaIdx = 0;
 while (metaIdx < CFG.metas.length && metaPontos >= CFG.metas[metaIdx].pontos) metaIdx++;
 let lider = 0, picoVantagem = 0;
-let chefe = null, chefeResultado = null;
+// destaques da live (quem mais mandou presente / mais curtiu hoje)
+const destaque = { presente: sessao.topPresente || null, curtida: sessao.topCurtida || null };
+let ultimoAvisoCurtida = 0;
 const momento = [0, 0];
 let status = 'Conectando...';
 let dicaIdx = 0, dicaT = 0;
@@ -141,7 +136,7 @@ const nivelDe = (xp) => 1 + Math.floor(Math.sqrt(xp / 8));
 function titulo(n) { let t = TITULOS[0]; for (const x of TITULOS) if (n >= x[0]) t = x; return { nome: t[1], cor: t[2], emoji: t[3] }; }
 function corTitulo(c, agora) { return c === 'arco' ? `hsl(${(agora / 6) % 360},100%,65%)` : c; }
 function timePerdendo() { return pos < 0 ? 1 : pos > 0 ? 0 : -1; }
-function alvo() { return fase === 'chefe' && chefe ? { x: chefe.x, y: chefe.y } : { x: PISTA_X0 + (posVis + 100) / 200 * (PISTA_X1 - PISTA_X0), y: PISTA_Y }; }
+function alvo() { return { x: PISTA_X0 + (posVis + 100) / 200 * (PISTA_X1 - PISTA_X0), y: PISTA_Y }; }
 
 // ---------------------------------- jogadores ----------------------------------
 function jogador(ev, timeForcado) {
@@ -149,10 +144,11 @@ function jogador(ev, timeForcado) {
   if (!j) {
     const p = perfis[ev.id];
     const t = timeForcado ?? (contarTime(0) <= contarTime(1) ? 0 : 1);
-    j = { id: ev.id, nome: ev.name || 'anônimo', avatar: ev.avatar, time: t, xp: p ? p.xp : 0, total: 0, rodada: 0, dano: 0,
+    j = { id: ev.id, nome: ev.name || 'anônimo', avatar: ev.avatar, time: t, xp: p ? p.xp : 0, total: 0, rodada: 0, diamantes: 0, curtidas: 0,
           casa: Math.random(), x: t === 0 ? -60 : W + 60, y: 1490 + Math.random() * 190, oy: 0, vy: 0,
           acao: 0, combo: 0, comboT: 0, fala: '', falaT: 0, visto: performance.now() };
     j.nivel = nivelDe(j.xp);
+    if (sessao.cont[ev.id]) [j.diamantes, j.curtidas] = sessao.cont[ev.id];
     jogadores.set(ev.id, j);
     const tt = titulo(j.nivel);
     if (p && j.nivel >= 3) {
@@ -211,7 +207,7 @@ function multiplicador(j, tipo) {
   return m;
 }
 
-// aplica pontos de uma acao: empurra o cristal, bate no chefe ou guarda pra proxima rodada
+// aplica pontos de uma acao: empurra o cristal ou guarda pra proxima rodada
 function aplicar(j, base, tipo) {
   const f = base * multiplicador(j, tipo);
   j.total += f; j.rodada += f;
@@ -228,10 +224,6 @@ function aplicar(j, base, tipo) {
     pos += j.time === 0 ? -f : f;
     conferirVirada();
     if (Math.abs(pos) >= 100) terminarRodada(pos < 0 ? 0 : 1);
-  } else if (fase === 'chefe' && chefe) {
-    j.dano += f; chefe.danoTime[j.time] += f; chefe.hp -= f; chefe.hit = 1;
-    if (f >= 1) textoFlutuante('-' + Math.round(f), chefe.x + rnd(-150, 150), chefe.y - rnd(60, 160), '#fff', 30 + Math.min(40, f));
-    if (chefe.hp <= 0) fimChefe(true);
   } else {
     guardado += j.time === 0 ? -f : f;
   }
@@ -284,6 +276,8 @@ function aoEvento(ev) {
   if (ev.t === 'like') {
     const n = Math.min(ev.count || 1, 100);
     j.pulo = 1; stats.curtidas += n;
+    j.curtidas += n; sessao.cont[j.id] = [j.diamantes, j.curtidas];
+    atualizarDestaque('curtida', j, j.curtidas);
     for (let i = 0; i < Math.min(n, 6); i++) {
       particulas.push({ x: j.x + rnd(-20, 20), y: j.y - 50, vx: rnd(-2, 2), vy: rnd(-9, -5), cor: '#ff5fa2', vida: 1.4, max: 1.4, tam: 14, coracao: true, grav: -0.05 });
     }
@@ -312,7 +306,9 @@ function presente(j, ev) {
   j.acao = 1.2; j.pulo = 1;
   j.combo = (j.comboT > 0 ? j.combo : 0) + qtd; j.comboT = 4;
   stats.presentes += qtd;
+  j.diamantes += d; sessao.cont[j.id] = [j.diamantes, j.curtidas];
   ganharXp(j, d * CFG.xp.diamante);
+  atualizarDestaque('presente', j, j.diamantes);
   feed(`🎁 ${j.nome}: ${ev.gift}${txtQtd}`, tm.cor);
 
   if (tier === 0) {
@@ -343,17 +339,38 @@ function presente(j, ev) {
   }
 }
 
+function atualizarDestaque(tipo, j, valor) {
+  const atual = destaque[tipo];
+  if (atual && atual.id === j.id) {
+    Object.assign(atual, { v: valor, nome: j.nome, avatar: j.avatar || atual.avatar, time: j.time });
+  } else if (!atual || valor > atual.v) {
+    destaque[tipo] = { id: j.id, nome: j.nome, avatar: j.avatar, time: j.time, v: valor, desde: performance.now() };
+    if (tipo === 'presente') {
+      aviso('💎 NOVO DESTAQUE DA LIVE! 💎', atual ? `${j.nome} passou ${atual.nome}!` : `${j.nome} é o maior apoiador!`, '#ffd23f', 3, j.avatar);
+      feed(`💎 ${j.nome} virou o DESTAQUE da live`, '#ffd23f');
+      fogos(6); som('trono'); flash = .6; flashCor = '#ffd23f';
+    } else {
+      feed(`❤️ ${j.nome} virou o REI DAS CURTIDAS`, '#ff5fa2');
+      if (performance.now() - ultimoAvisoCurtida > 8000) {
+        ultimoAvisoCurtida = performance.now();
+        aviso('❤️ NOVO REI DAS CURTIDAS!', atual ? `${j.nome} passou ${atual.nome}!` : `${j.nome} é quem mais curte!`, '#ff5fa2', 1, j.avatar);
+        som('nivel');
+      }
+    }
+  }
+  sessao.topPresente = destaque.presente; sessao.topCurtida = destaque.curtida;
+}
+
 function acertar(j, forca, x, y, cor) {
   const f = aplicar(j, forca, 'presente');
   for (let i = 0; i < 26; i++) particula(x, y, i % 3 ? cor : '#fff', 14, .9, 9);
-  if (fase !== 'chefe') textoFlutuante('+' + Math.round(f), x, y - 140, cor, 58);
+  textoFlutuante('+' + Math.round(f), x, y - 140, cor, 58);
 }
 
 // ---------------------------------- fases ----------------------------------
 function terminarRodada(t) {
   fase = 'fim'; vencedor = t; fimTimer = CFG.intervalo; evento = null;
   if (t >= 0) TIMES[t].vitorias++;
-  rodadasDesdeChefe++;
   podio = [...jogadores.values()].filter(j => j.rodada > 0).sort((a, b) => b.rodada - a.rodada).slice(0, 3);
   if (podio[0]) { ganharXp(podio[0], 100); feed(`👑 ${podio[0].nome} foi o REI da rodada`, '#ffd23f'); }
   if (t >= 0) feed(`🏆 ${TIMES[t].nome} venceu a rodada ${rodada}`, TIMES[t].cor);
@@ -369,36 +386,6 @@ function novaRodada() {
   stats = { presentes: 0, curtidas: 0, comentarios: 0 };
   for (const j of jogadores.values()) j.rodada = 0;
   aviso(`RODADA ${rodada}`, 'VALENDO! 🔥', '#fff', 1);
-}
-
-function iniciarChefe() {
-  const agora = performance.now();
-  let ativos = 0; for (const j of jogadores.values()) if (agora - j.visto < 180000) ativos++;
-  const tipo = CHEFES[nChefes++ % CHEFES.length];
-  const max = CFG.chefeVidaBase + CFG.chefeVidaPorPessoa * ativos;
-  chefe = { ...tipo, hp: max, max, x: W / 2, y: 760, hit: 0, ataque: 12, danoTime: [0, 0], entrada: 0 };
-  for (const j of jogadores.values()) j.dano = 0;
-  fase = 'chefe'; tempoChefe = CFG.duracaoChefe; rodadasDesdeChefe = 0; ultimoTick = 99;
-  aviso(`⚠️ ${tipo.nome} ⚠️`, 'TODOS JUNTOS! derrotem o chefe!', tipo.cor, 3);
-  feed(`⚠️ ${tipo.nome} apareceu!`, tipo.cor);
-  tremor = 35; flash = 1; flashCor = tipo.cor; som('chefe');
-}
-
-function fimChefe(venceu) {
-  if (fase !== 'chefe') return;
-  fase = 'chefeFim'; fimTimer = 9;
-  const mvp = [...jogadores.values()].filter(j => j.dano > 0).sort((a, b) => b.dano - a.dano)[0];
-  chefeResultado = { venceu, mvp, nome: chefe.nome, danoTime: chefe.danoTime.slice(), cor: chefe.cor };
-  if (venceu) {
-    const t = chefe.danoTime[0] >= chefe.danoTime[1] ? 0 : 1;
-    guardado += t === 0 ? -25 : 25;
-    if (mvp) { ganharXp(mvp, 300); feed(`🗡️ ${mvp.nome} é o MATADOR DE CHEFE`, '#ffd23f'); }
-    for (let i = 0; i < 160; i++) particula(chefe.x, chefe.y, [chefe.cor, '#ffd23f', '#fff'][i % 3], 26, 2, 10);
-    fogos(14); som('vitoria'); tremor = 40; flash = 1; flashCor = '#fff';
-  } else {
-    feed(`💨 ${chefe.nome} fugiu...`, '#aaa'); som('chefe');
-  }
-  chefe = null;
 }
 
 // ---------------------------------- atualizar ----------------------------------
@@ -424,17 +411,8 @@ function atualizar(dt, agora) {
       aviso(`${evento.icone} ${evento.nome}!`, `${evento.mult}x por ${CFG.eventoDuracao} segundos!`, evento.cor, 2);
       feed(`${evento.icone} ${evento.nome} ${evento.mult}x`, evento.cor); som('frenesi');
     }
-  } else if (fase === 'chefe' && chefe) {
-    tempoChefe -= dt; tick(tempoChefe);
-    chefe.hit = Math.max(0, chefe.hit - dt * 4); chefe.entrada = Math.min(1, chefe.entrada + dt * .8);
-    if ((chefe.ataque -= dt) <= 0) {
-      chefe.ataque = 12; chefe.hp = Math.min(chefe.max, chefe.hp + chefe.max * .08);
-      aviso('🐲 O CHEFE RUGIU!', 'ele se curou! ATAQUEM!!', chefe.cor, 1);
-      tremor = 25; som('chefe');
-    }
-    if (tempoChefe <= 0) fimChefe(false);
   } else if ((fimTimer -= dt) <= 0) {
-    if (fase === 'fim' && rodadasDesdeChefe >= CFG.rodadasAteChefe) iniciarChefe(); else novaRodada();
+    novaRodada();
   }
   if (frenesi > 0) frenesi -= dt;
   hype = Math.max(0, hype - dt * 1.2);
@@ -570,7 +548,6 @@ function desenhar(agora) {
   ctx.drawImage(bg, 0, 0);
 
   // clima da fase
-  if (fase === 'chefe' || fase === 'chefeFim') { ctx.fillStyle = 'rgba(120,0,30,.28)'; ctx.fillRect(0, 0, W, 1380); }
   if (frenesi > 0) { ctx.fillStyle = `hsla(${(agora / 8) % 360},90%,50%,.12)`; ctx.fillRect(0, 0, W, H); }
   for (const e of ESTRELAS) { ctx.globalAlpha = .35 + .4 * Math.sin(agora / 500 + e.f); ctx.fillStyle = '#fff'; ctx.fillRect(e.x, e.y, e.s, e.s); }
   for (const n of NUVENS) {
@@ -590,7 +567,7 @@ function desenhar(agora) {
   }
 
   for (let t = 0; t < 2; t++) castelo(t, agora);
-  if (fase === 'chefe' && chefe) desenharChefe(chefe, agora); else pista(agora);
+  pista(agora);
   for (const v of voadores) dragao(v, agora);
   for (const r of raios) if (r.t >= 0) raio(r);
 
@@ -619,7 +596,6 @@ function desenhar(agora) {
 
   hud(agora);
   if (fase === 'fim') telaFim(agora);
-  else if (fase === 'chefeFim') telaChefeFim(agora);
   else if (avisos.length) desenharAviso(avisos[0], agora);
   if (flash > 0) { ctx.globalAlpha = flash * .45; ctx.fillStyle = flashCor; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
 }
@@ -660,12 +636,10 @@ function hud(agora) {
   }
   texto('GUERRA', W / 2, 50, 54, '#ffd23f'); texto('DE TIMES', W / 2, 102, 40, '#fff');
   // tempo
-  const emChefe = fase === 'chefe';
-  const rest = emChefe ? tempoChefe : fase === 'jogando' ? tempo : 0;
-  const s = Math.max(0, Math.ceil(rest));
-  const urg = s <= 10 && (fase === 'jogando' || emChefe);
-  texto(emChefe ? `🐲 CHEFE` : `RODADA ${rodada}`, W / 2, 148, 26, emChefe ? '#ff6b6b' : '#c9b8ff', 'center', 800);
-  if (fase === 'jogando' || emChefe)
+  const s = Math.max(0, Math.ceil(fase === 'jogando' ? tempo : 0));
+  const urg = s <= 10 && fase === 'jogando';
+  texto(`RODADA ${rodada}`, W / 2, 148, 26, '#c9b8ff', 'center', 800);
+  if (fase === 'jogando')
     texto(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, W / 2, 192, urg ? 74 + Math.sin(agora / 80) * 8 : 56, urg ? '#ff4d6d' : '#fff');
   // hype
   const by = 228;
@@ -690,34 +664,30 @@ function hud(agora) {
     texto(`${Math.floor(metaPontos)}/${m.pontos}`, W - 84, my + 25, 24, '#fff', 'right', 800);
   } else texto('🏆 TODAS AS METAS BATIDAS! VOCÊS SÃO DEMAIS!', W / 2, my + 25, 26, '#ffd23f', 'center', 800);
   // faixa de evento
-  let faixa = '', corF = '#c9b8ff';
-  if (fase === 'jogando' && evento) { faixa = `${evento.icone} ${evento.nome} ${evento.mult}x — ${Math.ceil(eventoT)}s`; corF = evento.cor; }
-  else if (fase === 'jogando') {
-    const faltam = CFG.rodadasAteChefe - rodadasDesdeChefe;
-    faixa = faltam <= 1 ? '⚠️ CHEFE depois desta rodada!' : `🐲 Chefe em ${faltam} rodadas`;
-  } else if (emChefe && chefe) { faixa = `💥 vida do chefe: ${Math.max(0, Math.ceil(chefe.hp))}`; corF = '#ff6b6b'; }
-  if (faixa) {
-    const pulso = evento && fase === 'jogando' ? 1 + Math.sin(agora / 150) * .04 : 1;
+  if (fase === 'jogando' && evento) {
+    const pulso = 1 + Math.sin(agora / 150) * .04;
     ctx.save(); ctx.translate(W / 2, 362); ctx.scale(pulso, pulso);
-    painel(-340, -26, 680, 52, 26, corF); texto(faixa, 0, 1, 26, corF, 'center', 800); ctx.restore();
-  }
-  // feed
-  feedL.forEach((f, i) => { ctx.globalAlpha = Math.min(1, f.vida) * (1 - i * .12); texto(f.txt, 30, 425 + i * 34, 22, f.cor, 'left', 800); });
+    painel(-340, -26, 680, 52, 26, evento.cor);
+    texto(`${evento.icone} ${evento.nome} ${evento.mult}x — ${Math.ceil(eventoT)}s`, 0, 1, 26, evento.cor, 'center', 800);
+    ctx.restore();
+  } else texto('👑 SEJA O DESTAQUE DA LIVE 👑', W / 2, 362, 28, '#ffd23f');
+  destaques(agora);
+  // feed (centro, entre os castelos)
+  feedL.slice(0, 3).forEach((f, i) => { ctx.globalAlpha = Math.min(1, f.vida) * (1 - i * .2); texto(f.txt, W / 2, 690 + i * 32, 22, f.cor, 'center', 800); });
   ctx.globalAlpha = 1;
   // ranking
-  const emDano = fase === 'chefe';
-  const top = [...jogadores.values()].filter(j => (emDano ? j.dano : j.rodada) > 0).sort((a, b) => emDano ? b.dano - a.dano : b.rodada - a.rodada).slice(0, 3);
-  if (top.length && (fase === 'jogando' || emDano)) {
+  const top = [...jogadores.values()].filter(j => j.rodada > 0).sort((a, b) => b.rodada - a.rodada).slice(0, 3);
+  if (top.length && fase === 'jogando') {
     const ry = 1190;
     painel(W / 2 - 250, ry, 500, 58 + top.length * 50, 22, 'rgba(255,210,63,.5)');
-    texto(emDano ? '🗡️ MAIS DANO NO CHEFE' : '🏆 MAIS FORTES DA RODADA', W / 2, ry + 28, 26, '#ffd23f');
+    texto('🏆 MAIS FORTES DA RODADA', W / 2, ry + 28, 26, '#ffd23f');
     const med = ['🥇', '🥈', '🥉'];
     top.forEach((j, i) => {
       const yy = ry + 78 + i * 50;
       texto(med[i], W / 2 - 222, yy, 28, '#fff', 'left');
       avatar(j, W / 2 - 160, yy, 20, TIMES[j.time].cor, 3);
       texto(j.nome.slice(0, 13), W / 2 - 130, yy, 26, TIMES[j.time].cor, 'left', 800);
-      texto(Math.round(emDano ? j.dano : j.rodada), W / 2 + 225, yy, 26, '#fff', 'right', 800);
+      texto(Math.round(j.rodada), W / 2 + 225, yy, 26, '#fff', 'right', 800);
     });
   }
   // rodape
@@ -726,6 +696,51 @@ function hud(agora) {
   texto(CFG.dicas[dicaIdx], W / 2, 1865, 28, '#fff', 'center', 800);
   ctx.globalAlpha = 1;
   texto(status, W / 2, 1910, 16, 'rgba(255,255,255,.45)', 'center', 700);
+}
+
+const fmt = (n) => Math.floor(n).toLocaleString('pt-BR');
+function destaques(agora) {
+  const cartoes = [
+    { d: destaque.presente, x: 30, titulo: '💎 DESTAQUE DA LIVE', cor: '#ffd23f', valor: (v) => `💎 ${fmt(v)} diamantes`, vazio: 'mande um presente!' },
+    { d: destaque.curtida, x: W / 2 + 10, titulo: '❤️ REI DAS CURTIDAS', cor: '#ff5fa2', valor: (v) => `❤️ ${fmt(v)} curtidas`, vazio: 'curta a live!' },
+  ];
+  for (const c of cartoes) {
+    const w = W / 2 - 40, h = 196, y = 398;
+    const novo = c.d && c.d.desde && agora - c.d.desde < 4000;
+    const esc = novo ? 1 + Math.abs(Math.sin(agora / 120)) * .05 : 1;
+    ctx.save(); ctx.translate(c.x + w / 2, y + h / 2); ctx.scale(esc, esc); ctx.translate(-w / 2, -h / 2);
+    retangulo(0, 0, w, h, 26);
+    const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(40,20,80,.92)'); g.addColorStop(1, 'rgba(10,5,28,.92)');
+    ctx.fillStyle = g; ctx.fill();
+    // borda com brilho correndo
+    ctx.lineWidth = 5; ctx.strokeStyle = c.cor; ctx.shadowColor = c.cor; ctx.shadowBlur = novo ? 40 : 18; ctx.stroke(); ctx.shadowBlur = 0;
+    ctx.save(); retangulo(0, 0, w, h, 26); ctx.clip();
+    const bx = ((agora / 6) % (w + 300)) - 150;
+    const gb = ctx.createLinearGradient(bx - 80, 0, bx + 80, 0); gb.addColorStop(0, 'rgba(255,255,255,0)'); gb.addColorStop(.5, 'rgba(255,255,255,.12)'); gb.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = gb; ctx.fillRect(0, 0, w, h); ctx.restore();
+    texto(c.titulo, w / 2, 26, 26, c.cor);
+    const ax = 82, ay = 118, r = 56;
+    // raios atras do avatar
+    ctx.save(); ctx.translate(ax, ay); ctx.rotate(agora / 1200);
+    for (let i = 0; i < 12; i++) { ctx.rotate(Math.PI / 6); ctx.fillStyle = c.cor; ctx.globalAlpha = .18; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(95, -12); ctx.lineTo(95, 12); ctx.fill(); }
+    ctx.restore(); ctx.globalAlpha = 1;
+    if (c.d) {
+      avatar({ avatar: c.d.avatar, nome: c.d.nome, time: c.d.time ?? 0 }, ax, ay, r, c.cor, 6);
+      texto('👑', ax, ay - r - 6 + Math.sin(agora / 250) * 4, 40);
+      const nome = c.d.nome.length > 11 ? c.d.nome.slice(0, 10) + '…' : c.d.nome;
+      ctx.font = '900 34px "Arial Black", Arial'; const tw = ctx.measureText(nome).width;
+      texto(nome, 156, 92, 34 * Math.min(1, (w - 170) / tw), '#fff', 'left');
+      texto(c.valor(c.d.v), 156, 136, 24, c.cor, 'left', 800);
+      texto('supere pra tomar o trono!', 156, 172, 18, 'rgba(255,255,255,.6)', 'left', 700);
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,.1)'; ctx.beginPath(); ctx.arc(ax, ay, r, 0, 7); ctx.fill();
+      ctx.setLineDash([10, 8]); ctx.lineWidth = 4; ctx.strokeStyle = c.cor; ctx.stroke(); ctx.setLineDash([]);
+      texto('?', ax, ay + 2, 54, c.cor);
+      texto('VAGO', 156, 100, 36, '#fff', 'left');
+      texto(c.vazio, 156, 145, 24, c.cor, 'left', 800);
+    }
+    ctx.restore();
+  }
 }
 
 function castelo(t, agora) {
@@ -760,10 +775,10 @@ function castelo(t, agora) {
   for (let i = 10; i >= 0; i--) ctx.lineTo(x + 3 + i * 8, y - 315 + Math.sin(agora / 150 + i * .6) * 6);
   ctx.fill();
   ctx.restore();
-  texto(tm.nome, x, y - 400, 38, tm.cor);
+  texto(tm.nome, x, y - 385, 34, tm.cor);
   texto(`${contarTime(t)} 👥`, x, y + 150, 32);
   texto(t === 0 ? 'comente 1' : 'comente 2', x, y + 192, 26, '#ddd', 'center', 700);
-  if (perigo) texto('⚠️ PERIGO!', x, y - 450, 30, '#ffd23f');
+  if (perigo) texto('⚠️ PERIGO!', x, y - 300, 30, '#ffd23f');
 }
 
 function pista(agora) {
@@ -808,7 +823,7 @@ function pista(agora) {
   ctx.beginPath(); ctx.moveTo(0, -r * 1.35); ctx.lineTo(r * .3, -r * .1); ctx.lineTo(0, r * .5); ctx.lineTo(-r * .4, -r * .2); ctx.fill();
   ctx.restore();
   if (fase === 'jogando') {
-    const faltam = Math.max(0, Math.round(100 - Math.abs(pos)));
+    const faltam = Math.max(1, Math.ceil(100 - Math.abs(pos)));
     if (Math.abs(pos) > 1) texto(`${pos < 0 ? 'AZUL' : 'VERMELHO'} a ${faltam} da vitória!`, W / 2, PISTA_Y + 100, 36, pos < 0 ? TIMES[0].cor : TIMES[1].cor);
     else texto('EMPATADO!', W / 2, PISTA_Y + 100, 36, '#fff');
   }
@@ -845,6 +860,8 @@ function bonequinho(j, agora, ehRei) {
   avatar(j, x, y, r, ehRei ? '#ffd23f' : corT, 5);
   if (ehRei) texto('👑', x, y - r - 24 + Math.sin(agora / 200) * 4, 44);
   else if (tt.emoji) texto(tt.emoji, x + r * .8, y - r * .8, 26);
+  if (destaque.presente && destaque.presente.id === j.id) texto('💎', x - r * .85, y - r * .75 + Math.sin(agora / 200) * 3, 32);
+  if (destaque.curtida && destaque.curtida.id === j.id) texto('❤️', x - r * .85, y + (destaque.presente && destaque.presente.id === j.id ? -r * .05 : -r * .75), 28);
   // nome
   texto(j.nome.slice(0, 11), x, y + r * 2.35, 20, '#fff', 'center', 800);
   texto(`Nv ${j.nivel}`, x, y + r * 2.35 + 22, 16, corT, 'center', 800);
@@ -910,52 +927,12 @@ function dragao(v, agora) {
   texto(`🐉 ${v.j.nome}`, v.x, v.y - 170 * s, 30, '#ffd23f');
 }
 
-function desenharChefe(c, agora) {
-  const e = c.entrada, x = c.x + (c.hit ? rnd(-12, 12) : 0), y = c.y + Math.sin(agora / 400) * 18 + (1 - e) * -600;
-  const bate = Math.sin(agora / 160);
-  ctx.save(); ctx.translate(x, y);
-  ctx.shadowColor = c.cor; ctx.shadowBlur = 60;
-  for (const s of [-1, 1]) {
-    ctx.fillStyle = c.cor2; ctx.beginPath(); ctx.moveTo(s * 80, -40);
-    ctx.quadraticCurveTo(s * 260, -260 - bate * 60, s * 340, -60 - bate * 50); ctx.lineTo(s * 260, 20); ctx.lineTo(s * 200, -10); ctx.lineTo(s * 140, 40); ctx.closePath(); ctx.fill();
-  }
-  const g = ctx.createRadialGradient(-40, -60, 20, 0, 0, 180); g.addColorStop(0, c.cor); g.addColorStop(1, c.cor2);
-  ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 0, 160, 150, 0, 0, 7); ctx.fill();
-  ctx.shadowBlur = 0;
-  ctx.fillStyle = '#f2e6d0';
-  for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 70, -120); ctx.quadraticCurveTo(s * 130, -230, s * 170, -210); ctx.quadraticCurveTo(s * 120, -170, s * 110, -100); ctx.fill(); }
-  const raiva = 1 - c.hp / c.max;
-  for (const s of [-1, 1]) {
-    ctx.fillStyle = '#1a0010'; ctx.beginPath(); ctx.ellipse(s * 55, -30, 38, 26, s * .3, 0, 7); ctx.fill();
-    ctx.fillStyle = c.olho; ctx.shadowColor = c.olho; ctx.shadowBlur = 30;
-    ctx.beginPath(); ctx.ellipse(s * 55, -28, 20 + raiva * 6, 14, s * .3, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
-    ctx.strokeStyle = '#1a0010'; ctx.lineWidth = 10; ctx.beginPath(); ctx.moveTo(s * 20, -70 + raiva * 10); ctx.lineTo(s * 95, -58 - raiva * 10); ctx.stroke();
-  }
-  ctx.fillStyle = '#1a0010'; ctx.beginPath(); ctx.ellipse(0, 60, 90, 30 + Math.abs(bate) * 20, 0, 0, Math.PI); ctx.fill();
-  ctx.fillStyle = '#fff';
-  for (let i = -3; i <= 3; i++) { ctx.beginPath(); ctx.moveTo(i * 24 - 10, 60); ctx.lineTo(i * 24, 84); ctx.lineTo(i * 24 + 10, 60); ctx.fill(); }
-  if (c.hit) { ctx.globalAlpha = c.hit * .6; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(0, 0, 160, 150, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
-  ctx.restore();
-  // barra de vida
-  const bw = 760, bx = W / 2 - bw / 2, byy = 470;
-  painel(bx - 6, byy - 6, bw + 12, 60, 30, c.cor);
-  const f = Math.max(0, c.hp / c.max);
-  retangulo(bx, byy, Math.max(30, bw * f), 48, 24);
-  const gb = ctx.createLinearGradient(bx, 0, bx + bw, 0); gb.addColorStop(0, '#ff2d55'); gb.addColorStop(1, '#ff9f43');
-  ctx.fillStyle = gb; ctx.fill();
-  texto(`${c.nome}  ${Math.max(0, Math.ceil(c.hp))}/${Math.ceil(c.max)}`, W / 2, byy + 25, 28);
-  const dt0 = c.danoTime[0], dt1 = c.danoTime[1];
-  texto(`🔵 ${Math.round(dt0)}`, bx + 20, byy + 80, 26, TIMES[0].cor, 'left', 800);
-  texto(`${Math.round(dt1)} 🔴`, bx + bw - 20, byy + 80, 26, TIMES[1].cor, 'right', 800);
-  texto('time que der mais dano começa a próxima rodada na frente!', W / 2, PISTA_Y + 100, 22, '#ffd23f', 'center', 800);
-}
-
 function desenharAviso(a, agora) {
   const k = 1 - a.vida / a.max;
   const entra = Math.min(1, k * 8), sai = Math.min(1, a.vida * 3);
   const cor = corTitulo(a.cor, agora);
   const esc = (0.5 + 0.5 * (1 - Math.pow(1 - entra, 3))) * (1 + a.nivel * 0.08) * (a.nivel >= 3 ? 1 + Math.sin(agora / 70) * .03 : 1);
-  ctx.save(); ctx.globalAlpha = sai; ctx.translate(W / 2, 600); ctx.scale(esc, esc);
+  ctx.save(); ctx.globalAlpha = sai; ctx.translate(W / 2, 790); ctx.scale(esc, esc);
   if (a.nivel >= 2) {
     ctx.save(); ctx.rotate(agora / 900);
     for (let i = 0; i < 16; i++) {
@@ -982,45 +959,27 @@ function desenharAviso(a, agora) {
 }
 
 function telaFim(agora) {
-  ctx.fillStyle = 'rgba(5,3,15,.86)'; ctx.fillRect(0, 390, W, 1430);
+  ctx.fillStyle = 'rgba(5,3,15,.86)'; ctx.fillRect(0, 605, W, 1215);
   const tm = TIMES[vencedor];
-  texto(tm ? `${tm.nome} VENCEU!` : 'EMPATE!', W / 2, 520 + Math.sin(agora / 150) * 8, 104, tm ? tm.cor : '#fff');
-  texto(`rodada ${rodada}`, W / 2, 600, 30, '#c9b8ff', 'center', 800);
+  texto(tm ? `${tm.nome} VENCEU!` : 'EMPATE!', W / 2, 690 + Math.sin(agora / 150) * 8, 100, tm ? tm.cor : '#fff');
+  texto(`rodada ${rodada}`, W / 2, 760, 28, '#c9b8ff', 'center', 800);
   if (podio[0]) {
-    texto('👑 REI DA RODADA 👑', W / 2, 680, 46, '#ffd23f');
-    const lugares = [[W / 2, 860, 110, 0], [W / 2 - 300, 940, 80, 1], [W / 2 + 300, 970, 70, 2]];
+    texto('👑 REI DA RODADA 👑', W / 2, 820, 44, '#ffd23f');
+    const lugares = [[W / 2, 980, 105, 0], [W / 2 - 300, 1050, 78, 1], [W / 2 + 300, 1075, 68, 2]];
     const cores = ['#ffd23f', '#d9d9e8', '#d08a4a'];
     for (const [x, y, r, i] of lugares) {
       const p = podio[i]; if (!p) continue;
-      ctx.fillStyle = cores[i]; ctx.globalAlpha = .25; ctx.fillRect(x - r - 20, y + r + 60, (r + 20) * 2, 260 - i * 40); ctx.globalAlpha = 1;
+      ctx.fillStyle = cores[i]; ctx.globalAlpha = .22; ctx.fillRect(x - r - 20, y + r + 60, (r + 20) * 2, 220 - i * 40); ctx.globalAlpha = 1;
       avatar(p, x, y, r, cores[i], 8);
       texto(['🥇', '🥈', '🥉'][i], x + r * .8, y - r * .8, 40 + r / 4);
-      texto(p.nome.slice(0, 12), x, y + r + 34, i ? 30 : 44, '#fff');
-      texto(`${Math.round(p.rodada)} pts`, x, y + r + (i ? 70 : 84), 26, cores[i], 'center', 800);
+      texto(p.nome.slice(0, 12), x, y + r + 32, i ? 30 : 42, '#fff');
+      texto(`${Math.round(p.rodada)} pts`, x, y + r + (i ? 68 : 80), 26, cores[i], 'center', 800);
     }
   }
-  texto(`🎁 ${stats.presentes}   ❤️ ${stats.curtidas}   💬 ${stats.comentarios}`, W / 2, 1330, 36, '#fff', 'center', 800);
-  const prox = rodadasDesdeChefe >= CFG.rodadasAteChefe ? '⚠️ PRÓXIMO: CHEFE! em ' : 'Próxima rodada em ';
-  texto(prox + Math.ceil(fimTimer) + '...', W / 2, 1410, 38, rodadasDesdeChefe >= CFG.rodadasAteChefe ? '#ff6b6b' : '#ccc', 'center', 800);
-  if (Math.abs(guardado) > 0.5) texto(`${guardado < 0 ? 'AZUL' : 'VERMELHO'} já começa na frente: +${Math.round(Math.abs(guardado))}!`, W / 2, 1480, 34, guardado < 0 ? TIMES[0].cor : TIMES[1].cor);
-  if (avisos.length) texto(`${avisos[0].titulo} ${avisos[0].sub}`.slice(0, 46), W / 2, 1550, 28, corTitulo(avisos[0].cor, agora), 'center', 800);
-}
-
-function telaChefeFim(agora) {
-  const r = chefeResultado;
-  ctx.fillStyle = 'rgba(5,3,15,.86)'; ctx.fillRect(0, 390, W, 1430);
-  texto(r.venceu ? 'CHEFE DERROTADO!' : 'O CHEFE FUGIU...', W / 2, 540 + Math.sin(agora / 150) * 8, r.venceu ? 86 : 80, r.venceu ? '#ffd23f' : '#aaa');
-  texto(r.nome, W / 2, 630, 34, r.cor);
-  if (r.mvp) {
-    texto('🗡️ MATADOR DE CHEFE 🗡️', W / 2, 740, 44, '#ffd23f');
-    avatar(r.mvp, W / 2, 920, 120, '#ffd23f', 10);
-    texto(r.mvp.nome, W / 2, 1090, 56);
-    texto(`${Math.round(r.mvp.dano)} de dano${r.venceu ? '  •  +300 XP' : ''}`, W / 2, 1150, 30, '#ffd23f', 'center', 800);
-  }
-  texto(`🔵 ${Math.round(r.danoTime[0])}  x  ${Math.round(r.danoTime[1])} 🔴`, W / 2, 1260, 44, '#fff');
-  if (r.venceu) texto(`${r.danoTime[0] >= r.danoTime[1] ? 'AZUL' : 'VERMELHO'} começa a próxima rodada na frente!`, W / 2, 1330, 32, r.danoTime[0] >= r.danoTime[1] ? TIMES[0].cor : TIMES[1].cor);
-  else texto('ele volta mais tarde... preparem-se!', W / 2, 1330, 32, '#ccc', 'center', 800);
-  texto(`Próxima rodada em ${Math.ceil(fimTimer)}...`, W / 2, 1420, 38, '#ccc', 'center', 800);
+  texto(`🎁 ${stats.presentes}   ❤️ ${stats.curtidas}   💬 ${stats.comentarios}`, W / 2, 1420, 36, '#fff', 'center', 800);
+  texto('Próxima rodada em ' + Math.ceil(fimTimer) + '...', W / 2, 1490, 38, '#ccc', 'center', 800);
+  if (Math.abs(guardado) > 0.5) texto(`${guardado < 0 ? 'AZUL' : 'VERMELHO'} já começa na frente: +${Math.round(Math.abs(guardado))}!`, W / 2, 1555, 34, guardado < 0 ? TIMES[0].cor : TIMES[1].cor);
+  if (avisos.length) texto(`${avisos[0].titulo} ${avisos[0].sub}`.slice(0, 46), W / 2, 1620, 28, corTitulo(avisos[0].cor, agora), 'center', 800);
 }
 
 // ---------------------------------- sons (sintetizados) ----------------------------------
@@ -1039,13 +998,13 @@ function som(tipo) {
       entrar: [[660, 880], 'square', .04], seguir: [[523, 659, 784], 'square', .05], presente: [[784, 1046, 1318], 'triangle', .08],
       epico: [[196, 262, 330, 392, 523, 784], 'sawtooth', .06], frenesi: [[440, 554, 659, 880, 1108], 'square', .05],
       vitoria: [[523, 659, 784, 1046, 784, 1046, 1318], 'square', .06], nivel: [[880, 1108, 1318, 1760], 'triangle', .07],
-      chefe: [[110, 98, 87, 73], 'sawtooth', .1], meta: [[523, 659, 784, 1046, 1318, 1568], 'triangle', .09], tick: [[1200], 'sine', .06],
+      trono: [[392, 523, 659, 784, 1046], 'sawtooth', .07], meta: [[523, 659, 784, 1046, 1318, 1568], 'triangle', .09], tick: [[1200], 'sine', .06],
     };
     const [notas, onda, vol] = tabela[tipo];
     notas.forEach((f, i) => {
-      const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * (tipo === 'chefe' ? .18 : .085);
+      const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * .085;
       o.type = onda; o.frequency.value = f;
-      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + (tipo === 'chefe' ? .4 : .25));
+      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + .25);
       o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .42);
     });
   } catch (e) {}
@@ -1079,8 +1038,7 @@ addEventListener('keydown', (e) => {
   if (k === 'd') aoEvento({ t: 'gift', ...f, gift: 'Galáxia', diamonds: 1000, count: 1 });
   if (k === 'b') aoEvento({ t: 'gift', ...f, gift: 'Leão', diamonds: 29999, count: 1 });
   if (k === 'e' && fase === 'jogando') proxEvento = 0;
-  if (k === 'k' && fase === 'jogando') { rodadasDesdeChefe = 99; terminarRodada(pos < 0 ? 0 : 1); fimTimer = 2; }
-  if (k === 'r') { fase = 'fim'; fimTimer = 0; rodadasDesdeChefe = 0; }
+  if (k === 'r') { fase = 'fim'; fimTimer = 0; }
   if (e.shiftKey && k === 'z') { localStorage.removeItem('gdt_sessao'); localStorage.removeItem('gdt_perfis'); location.reload(); }
 });
 if (location.search.includes('demo')) {
