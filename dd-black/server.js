@@ -260,6 +260,13 @@ async function api(req, res, url) {
     return ok(res, { order: Object.assign(rest, { customer: { name: customer.name.split(' ')[0], city: customer.city, state: customer.state } }) });
   }
 
+  // --- dica de senha: só para quem abre no próprio computador (localhost) ---
+  if (p === '/api/admin/hint' && m === 'GET') {
+    const ip = req.socket.remoteAddress || '';
+    const local = /^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test(ip) && !req.headers['x-forwarded-for'];
+    return ok(res, { initial: local && state.auth.initial ? state.auth.initial : null });
+  }
+
   // --- login ---
   if (p === '/api/admin/login' && m === 'POST') {
     const ip = req.socket.remoteAddress;

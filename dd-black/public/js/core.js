@@ -58,12 +58,13 @@
 
   /* ---------- Leitura de texto vindo do Yupoo / Discord ---------- */
   function parsePrice(text) {
-    const t = String(text || '');
+    const t = String(text || '').replace(/[，]/g, ',');
     let m = t.match(/R\$\s*([\d.]+(?:,\d{1,2})?)/i);
     if (m) return { value: Number(m[1].replace(/\./g, '').replace(',', '.')), currency: 'BRL' };
-    m = t.match(/(?:[¥￥]|rmb|cny|💰|p(?:rice)?\s*[:：]?)\s*(\d{2,5}(?:\.\d+)?)/i) || t.match(/(\d{2,5})\s*(?:[¥￥元]|rmb|cny|yuan)/i);
+    m = t.match(/(?:[¥￥]|\brmb|\bcny|💰|\bY(?=\s?\d)|(?:\bp|\bprice|\bpreço|\bpreco|价格|售价|价)\s*[:：]?)\s*(\d{2,5}(?:\.\d+)?)/i) ||
+        t.match(/(\d{2,5}(?:\.\d+)?)\s*(?:[¥￥元]|rmb\b|cny\b|yuan\b)/i);
     if (m) return { value: Number(m[1]), currency: 'CNY' };
-    m = t.match(/(?:US\$|USD|\$)\s*(\d{1,4}(?:\.\d+)?)/i) || t.match(/(\d{1,4}(?:\.\d+)?)\s*(?:usd|dollars?)/i);
+    m = t.match(/(?:US\$|USD|\$)\s*(\d{1,4}(?:\.\d+)?)/i) || t.match(/(\d{1,4}(?:\.\d+)?)\s*(?:usd|dollars?)\b/i);
     if (m) return { value: Number(m[1]), currency: 'USD' };
     return null;
   }
@@ -76,14 +77,26 @@
     return 'tenis';
   }
 
+  const MODEL_BRANDS = [
+    [/\b(aj ?\d{1,2}|jordan|air jordan)\b/, 'Jordan'],
+    [/yeezy|boost ?(350|380|700)|foam ?runner/, 'Yeezy'],
+    [/\bnb\b|new ?balance|\b(9060|550|530|574|327|2002r|1906r?|990v\d|1000)\b/, 'New Balance'],
+    [/air ?max|air ?force|\baf ?1\b|\bdunk|\btn\b|vapormax|vomero|tailwind|cortez|blazer|pegasus|\bzoom\b|nocta|\bshox\b|p-?6000|air ?rift|\bnike\b/, 'Nike'],
+    [/samba|gazelle|campus|spezia|superstar|\bforum\b|ultra ?boost|handball|sl ?72|taekwondo|\badidas\b/, 'Adidas'],
+    [/onitsuka|mexico ?66/, 'Onitsuka Tiger'],
+    [/asics|gel[- ]/, 'Asics'],
+    [/\bugg\b/, 'UGG'],
+    [/crocs/, 'Crocs'],
+    [/\bcdg\b|comme des/, 'Comme des Garçons'],
+    [/mc ?queen/, 'Alexander McQueen'],
+    [/\blv\b|louis ?vuitton/, 'Louis Vuitton'],
+    [/\bfog\b|fear of god/, 'Fear of God'],
+    [/\btnf\b|north ?face/, 'The North Face'],
+    [/chuck ?(taylor|70)|converse/, 'Converse'],
+  ];
   function guessBrand(text) {
     const t = String(text || '').toLowerCase();
-    if (/\b(aj ?\d|jordan)/.test(t)) return 'Jordan';
-    if (/yeezy|boost 350|boost 700/.test(t)) return 'Yeezy';
-    if (/\bnb\b|new ?balance|\b(9060|550|2002r|1906r?|990v\d)\b/.test(t)) return 'New Balance';
-    if (/\b(lv)\b/.test(t)) return 'Louis Vuitton';
-    if (/\b(fog)\b/.test(t)) return 'Fear of God';
-    if (/\b(tnf)\b/.test(t)) return 'The North Face';
+    for (const [re, b] of MODEL_BRANDS) if (re.test(t)) return b;
     for (const b of BRANDS) if (t.includes(b.toLowerCase())) return b;
     return '';
   }
@@ -104,13 +117,19 @@
     return (DEFAULT_SIZES[category] || DEFAULT_SIZES.tenis).slice();
   }
 
+  const NOISE = /\b(best|top|high(est)?|original|batch|version|quality|restock(ed)?|ready|in ?stock|stock|hot ?sale|new ?arrivals?|customi[sz]ed|1:1|pk ?god|god ?version|factory|promo(tion)?|sale|cheap|wholesale)\b/i;
   function cleanTitle(text) {
     let first = String(text || '').split(/\n/).map((s) => s.trim()).find((s) => s && !/^(https?:|<@|@)/.test(s)) || '';
-    first = first.replace(/\*\*|__|~~|`|\|\|/g, '')
+    first = first.replace(/[（【\[]/g, '(').replace(/[）】\]]/g, ')')
+      .replace(/\*\*|__|~~|`|\|\|/g, '')
       .replace(/<a?:\w+:\d+>/g, '')
-      .replace(/R\$\s*[\d.,]+|[¥￥]\s*\d+|\d+\s*[¥￥元]|💰\s*\d+/g, '')
-      .replace(/\b(size|tam(anho)?)\s*[:：]?\s*\d{2}\s*[-~–]\s*\d{2}\b/gi, '')
-      .replace(/\s{2,}/g, ' ').replace(/^[\s\-–|:•]+|[\s\-–|:•]+$/g, '');
+      .replace(/R\$\s*[\d.,]+|(?:[¥￥]|\brmb|\bcny|💰|\bY(?=\s?\d))\s*\d+(?:\.\d+)?|\d+(?:\.\d+)?\s*(?:[¥￥元]|rmb\b|cny\b|yuan\b)|(?:US\$|USD|\$)\s*\d+(?:\.\d+)?|\b(?:p|price|preço|preco)\s*[:：]\s*\d+|(?:价格|售价|价)\s*[:：]?\s*\d+/gi, '')
+      .replace(/\b(size|tam(anho)?|eur)\s*[:：]?\s*\d{2}(\.5)?\s*[-~–]\s*\d{2}(\.5)?\b/gi, '')
+      .replace(/\(([^()]*)\)/g, (m, inner) => (NOISE.test(inner) || !inner.trim() ? '' : m))
+      .replace(/\b(best|top|high) (version|quality|batch)\b|\b(restock(ed)?|in stock|ready stock|stock ready|ready|hot sale|new arrivals?|1:1)\b/gi, '')
+      .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
+      .replace(/\s{2,}/g, ' ').replace(/^[\s\-–|:•,.!]+|[\s\-–|:•,.!]+$/g, '');
+    if (first && first === first.toLowerCase()) first = first.replace(/(^|\s)(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
     return first.slice(0, 120) || 'Produto importado';
   }
 

@@ -1,0 +1,14 @@
+# Publica a loja D&D Black (pasta dd-black) no Render.com.
+# Render → New → Blueprint → escolha este repositório.
+services:
+  - type: web
+    name: dd-black
+    runtime: node
+    rootDir: dd-black
+    plan: free
+    buildCommand: "true"
+    startCommand: node server.js
+    healthCheckPath: /api/store
+    envVars:
+      - key: ADMIN_PASSWORD
+        generateValue: true

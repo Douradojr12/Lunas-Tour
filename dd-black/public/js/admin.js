@@ -54,6 +54,9 @@
     $('#login').hidden = false;
     $('#app').hidden = true;
     $('#loginHint').textContent = api.isDemo ? 'Modo demonstração: digite qualquer senha.' : 'A senha inicial aparece no terminal quando o servidor inicia.';
+    if (!api.isDemo) api.get('admin/hint').then((h) => {
+      if (h.initial) { $('#loginHint').innerHTML = `Primeiro acesso neste computador. Senha inicial: <b class="gold-text" style="font-size:15px">${esc(h.initial)}</b> (troque depois em Configurações)`; $('#loginForm').password.value = h.initial; }
+    }).catch(() => {});
     setTimeout(() => $('#loginForm').password.focus(), 50);
   }
   $('#loginForm').addEventListener('submit', async (e) => {
@@ -174,6 +177,16 @@
         <div id="ptable"></div>
       </div>`;
     $('#newP').onclick = () => editProduct(null);
+    const demoIds = D.products.filter((p) => (p.images || []).some((u) => String(u).startsWith('img/demo/'))).map((p) => p.id);
+    if (demoIds.length) {
+      $('.page-head .acts', el).insertAdjacentHTML('afterbegin', `<button class="btn btn-ghost sm" id="rmDemo">Remover ${demoIds.length} produtos de exemplo</button>`);
+      $('#rmDemo').onclick = async () => {
+        if (!confirm(`Excluir os ${demoIds.length} produtos de exemplo da D&D Black? Seus produtos importados ficam.`)) return;
+        const r = await api.post('admin/products-bulk', { ids: demoIds, action: 'delete' });
+        D.products = r.products; $('#navCount').textContent = D.products.length;
+        toast('Produtos de exemplo removidos'); viewProducts(el);
+      };
+    }
     $('#pq').oninput = (e) => { PF.q = e.target.value; drawTable(); };
     $('#pcat').onchange = (e) => { PF.cat = e.target.value; drawTable(); };
     $('#pst').onchange = (e) => { PF.status = e.target.value; drawTable(); };
@@ -463,7 +476,7 @@
   function drawYupooSrc() {
     $('#impSrc').innerHTML = `<div class="panel-box">
       <h3>Link do Yupoo</h3><p class="sub">Funciona com o link da loja inteira, de uma categoria ou de um álbum específico.</p>
-      <form class="src-row" id="ySrc"><input class="in" name="url" placeholder="https://sualoja.x.yupoo.com/albums" value="${esc(IMP.url)}" required><button class="btn btn-gold">Buscar álbuns</button></form>
+      <form class="src-row" id="ySrc"><textarea class="in" name="url" rows="1" placeholder="https://sualoja.x.yupoo.com/albums  — ou cole vários links de álbuns, um por linha" required style="height:48px;min-height:48px;padding-top:13px;resize:vertical">${esc(IMP.url)}</textarea><button class="btn btn-gold">Buscar</button></form>
       ${api.isDemo ? '<div class="notice">A importação precisa do servidor rodando (<code>npm start</code>). No modo demonstração ela fica desativada.</div>' : ''}
       <details class="help"><summary>Como funciona?</summary><ol>
         <li>Abra o catálogo do fornecedor no Yupoo e copie o link da barra do navegador.</li>
@@ -474,8 +487,30 @@
     $('#ySrc').onsubmit = async (e) => {
       e.preventDefault();
       IMP.url = e.target.url.value.trim();
-      await yupooScan(IMP.url, 1);
+      const links = IMP.url.match(/https?:\/\/[^\s,;]+|[\w-]+\.x\.yupoo\.com\/[^\s,;]+/gi) || [];
+      if (links.length > 1) {
+        const albums = links.filter((u) => /\/albums\/\d+/.test(u));
+        if (albums.length < links.length) toast('Com vários links, use só links de álbuns (…/albums/123456). Os outros foram ignorados.', true);
+        await loadAlbums(albums, $('#ySrc button'), 'Buscar');
+      } else await yupooScan(IMP.url, 1);
     };
+    $('#ySrc').url.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#ySrc').requestSubmit(); } });
+  }
+  async function loadAlbums(urls, btn, label) {
+    if (!urls.length) return;
+    btn.disabled = true;
+    let done = 0;
+    for (let i = 0; i < urls.length; i += 6) {
+      btn.innerHTML = `<span class="spinner"></span> Lendo álbuns ${done}/${urls.length}`;
+      try {
+        const r = await api.post('admin/import/yupoo/albums', { urls: urls.slice(i, i + 6) });
+        addAlbumsToReview(r.albums.filter((a) => !a.error));
+        r.albums.filter((a) => a.error).forEach((a) => toast('Falha em um álbum: ' + a.error, true));
+      } catch (e) { toast(e.message, true); }
+      done = Math.min(urls.length, i + 6);
+    }
+    btn.disabled = false; btn.textContent = label;
+    const rv = $('#impReview'); if (rv) rv.scrollIntoView({ behavior: 'smooth' });
   }
   async function yupooScan(url, page) {
     const btn = $('#ySrc button');
@@ -491,7 +526,7 @@
         if (!r.albums.length) toast('Nenhum álbum encontrado nessa página', true);
       }
     } catch (err) { toast(err.message, true); }
-    btn.disabled = false; btn.textContent = 'Buscar álbuns';
+    btn.disabled = false; btn.textContent = 'Buscar';
   }
   function drawList() {
     const box = $('#impList');
@@ -519,28 +554,16 @@
     $$('[data-curl]', box).forEach((b) => (b.onclick = () => { IMP.url = b.dataset.curl; $('#ySrc').url.value = IMP.url; yupooScan(IMP.url, 1); }));
     $('#loadSel').onclick = async () => {
       const urls = [...IMP.sel];
-      const btn = $('#loadSel');
-      btn.disabled = true;
-      let done = 0;
-      for (let i = 0; i < urls.length; i += 6) {
-        btn.innerHTML = `<span class="spinner"></span> Lendo álbuns ${done}/${urls.length}`;
-        try {
-          const r = await api.post('admin/import/yupoo/albums', { urls: urls.slice(i, i + 6) });
-          addAlbumsToReview(r.albums.filter((a) => !a.error));
-          r.albums.filter((a) => a.error).forEach((a) => toast('Falha em um álbum: ' + a.error, true));
-        } catch (e) { toast(e.message, true); }
-        done = Math.min(urls.length, i + 6);
-      }
+      await loadAlbums(urls, $('#loadSel'), 'Carregar para revisão →');
       IMP.sel.clear();
       drawList();
-      $('#impReview').scrollIntoView({ behavior: 'smooth' });
     };
   }
 
   function makeDraft({ text, images, source, title }) {
     const dft = core.draftFromText(text);
     if (title) dft.name = core.cleanTitle(title);
-    const pr = D.settings.pricing;
+    const pr = IMP.pricing || D.settings.pricing;
     const price = dft.cost ? core.salePrice(dft.cost.value, dft.cost.currency, pr) : 0;
     return {
       key: source.url || Math.random().toString(36), include: true,
@@ -599,13 +622,23 @@
     if ($('#dMore')) $('#dMore').onclick = () => run(IMP.discord.nextBefore);
   }
 
+  const pr = () => IMP.pricing || (IMP.pricing = clone(D.settings.pricing));
   function drawReview() {
     const box = $('#impReview');
     if (!box) return;
     if (!IMP.review.length) { box.innerHTML = ''; return; }
     const n = IMP.review.filter((r) => r.include).length;
-    box.innerHTML = `<div class="page-head" style="margin:34px 0 0"><div><h1 style="font-size:30px">Revisão · ${IMP.review.length}</h1><p>Ajuste o que precisar. Clique nas fotos para incluir ou excluir. O preço já vem calculado com sua margem.</p></div>
-      <div class="acts"><button class="mini" id="rAll">Marcar todos</button><button class="mini" id="rRecalc">Recalcular preços</button><button class="mini danger" id="rClear">Limpar revisão</button></div></div>
+    box.innerHTML = `<div class="page-head" style="margin:34px 0 0"><div><h1 style="font-size:30px">Revisão · ${IMP.review.length}</h1><p>Ajuste o que precisar. Clique nas fotos para incluir ou excluir. O preço de venda vem do preço do Yupoo convertido com a sua margem.</p></div>
+      <div class="acts"><button class="mini" id="rAll">Marcar todos</button><button class="mini danger" id="rClear">Limpar revisão</button></div></div>
+      <div class="panel-box" style="margin-top:14px"><div class="row-gap" style="gap:14px;align-items:end">
+        <label class="flabel" style="width:auto">Cotação ¥ → R$<input class="in sm" id="pxRate" inputmode="decimal" value="${String(pr().rates.CNY).replace('.', ',')}" style="width:100px"></label>
+        <label class="flabel" style="width:auto">Margem %<input class="in sm" id="pxMarkup" inputmode="decimal" value="${pr().markup}" style="width:90px"></label>
+        <label class="flabel" style="width:auto">Acréscimo R$<input class="in sm" id="pxFixed" inputmode="decimal" value="${pr().fixedAdd}" style="width:100px"></label>
+        <button class="mini solid" id="rRecalc">Recalcular preços</button>
+        <span style="width:1px;height:30px;background:var(--line-2)"></span>
+        <label class="flabel" style="width:auto">Preço p/ os sem preço (R$)<input class="in sm" id="pxMissing" inputmode="decimal" placeholder="ex.: 399,90" style="width:130px"></label>
+        <button class="mini" id="rMissing">Aplicar</button>
+      </div><p class="sub" style="margin:10px 0 0">${IMP.review.filter((r) => r.cost).length} de ${IMP.review.length} vieram com preço do Yupoo. Exemplo: ¥ 300 → <b class="gold-text">${brl(core.salePrice(300, 'CNY', pr()))}</b>. Quer o preço do Yupoo só convertido? Use margem 0 e acréscimo 0.</p></div>
       <div class="review">${IMP.review.map((r, i) => `
         <div class="ritem${r.include ? '' : ' off'}" data-i="${i}">
           <div><input type="checkbox" class="chk" data-f="include" ${r.include ? 'checked' : ''} aria-label="Incluir"></div>
@@ -644,7 +677,7 @@
       const r = IMP.review[+it.dataset.i];
       if (e.target.dataset.f === 'category') r.category = e.target.value;
       if (e.target.dataset.f === 'include') { r.include = e.target.checked; drawReview(); }
-      if (e.target.dataset.f === 'cost' && r.cost) { r.price = core.salePrice(r.cost.value, r.cost.currency, D.settings.pricing); drawReview(); }
+      if (e.target.dataset.f === 'cost' && r.cost) { r.price = core.salePrice(r.cost.value, r.cost.currency, pr()); drawReview(); }
     });
     reviewEl.addEventListener('click', (e) => {
       const b = e.target.closest('[data-img]'); if (!b) return;
@@ -654,7 +687,22 @@
       b.classList.toggle('no', !im.on);
     });
     $('#rAll').onclick = () => { IMP.review.forEach((r) => (r.include = !r.dup)); drawReview(); };
-    $('#rRecalc').onclick = () => { IMP.review.forEach((r) => { if (r.cost) r.price = core.salePrice(r.cost.value, r.cost.currency, D.settings.pricing); }); drawReview(); toast('Preços recalculados'); };
+    const numv = (id) => Number(String($(id).value).replace(/\./g, (m, i, str) => (str.includes(',') ? '' : m)).replace(',', '.'));
+    $('#rRecalc').onclick = () => {
+      const p2 = pr();
+      if (!isNaN(numv('#pxRate')) && numv('#pxRate') > 0) p2.rates.CNY = numv('#pxRate');
+      if (!isNaN(numv('#pxMarkup'))) p2.markup = numv('#pxMarkup');
+      if (!isNaN(numv('#pxFixed'))) p2.fixedAdd = numv('#pxFixed');
+      IMP.review.forEach((r) => { if (r.cost) r.price = core.salePrice(r.cost.value, r.cost.currency, p2); });
+      drawReview(); toast('Preços recalculados');
+    };
+    $('#rMissing').onclick = () => {
+      const v = numv('#pxMissing');
+      if (!v) { toast('Digite um preço', true); return; }
+      let n2 = 0;
+      IMP.review.forEach((r) => { if (!r.price) { r.price = v; n2++; } });
+      drawReview(); toast(n2 + ' produto(s) receberam o preço');
+    };
     $('#rClear').onclick = () => { if (confirm('Limpar todos os itens da revisão?')) { IMP.review = []; drawReview(); } };
     $('#doImport').onclick = doImport;
   }

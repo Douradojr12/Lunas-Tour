@@ -11,6 +11,23 @@ dd-black/
 └── data/              ← criada sozinha: db.json (produtos, pedidos, config) + uploads/ (fotos)
 ```
 
+## Testar agora (o jeito mais fácil)
+
+1. Baixe o projeto: https://github.com/Douradojr12/Lunas-Tour/archive/refs/heads/claude/adoring-clarke-to5u56.zip e descompacte.
+2. Instale o Node.js (versão LTS) em https://nodejs.org/pt, se ainda não tiver.
+3. Abra a pasta `dd-black` e clique duas vezes em **INICIAR-WINDOWS.bat** (no Mac: `iniciar-mac.command`).
+4. O painel abre sozinho no navegador e, no primeiro acesso, a senha já vem preenchida. Clique em **Entrar**.
+5. Vá em **Importar → Yupoo**, cole o link do fornecedor e clique em **Buscar**.
+
+### Testar online, sem computador ligado (Render, grátis)
+
+1. Crie uma conta em https://render.com e conecte o seu GitHub.
+2. **New → Blueprint** → escolha o repositório `Lunas-Tour` e a branch `claude/adoring-clarke-to5u56` → **Apply**.
+3. Em alguns minutos o Render te dá um link `https://dd-black-xxxx.onrender.com`. O painel fica em `/admin`.
+4. A senha do painel fica em **Environment → ADMIN_PASSWORD** no Render.
+
+No plano grátis o site "dorme" depois de 15 min sem visitas, e os produtos importados se perdem quando ele reinicia. Serve para testar. Para vender de verdade, use um plano com disco (veja "Colocar no ar").
+
 ## Rodar no seu computador
 
 1. Instale o Node.js 18 ou mais novo (https://nodejs.org).
@@ -46,7 +63,10 @@ ADMIN_PASSWORD="minhaSenhaForte" npm start
 - de um álbum: `https://fornecedor.x.yupoo.com/albums/987654?uid=1`
 
 Escolha os álbuns, revise (nome, preço, tamanhos, fotos) e clique em **Publicar**.
-O painel detecta o preço no título (`¥280`, `280元`, `$40`, `R$ 299`), a marca e a categoria, e calcula seu preço de venda.
+O painel lê o preço que o fornecedor escreveu no título ou na descrição do álbum (`¥280`, `280￥`, `280元`, `💰280`, `P:280`, `价格：280`, `$40`, `R$ 299`), a marca (inclusive pelo modelo: Air Max → Nike, Samba → Adidas, 9060 → New Balance) e a categoria, e calcula seu preço de venda.
+Na tela de revisão você muda a cotação, a margem e o acréscimo e recalcula tudo na hora. Para usar o preço do Yupoo só convertido para reais, coloque margem 0 e acréscimo 0.
+Álbuns sem preço escrito (quando o preço só aparece dentro da foto) vêm em branco. Use o campo **Preço p/ os sem preço** para preencher todos de uma vez.
+Você também pode colar vários links de álbuns de uma vez, um por linha.
 As fotos são **baixadas para o seu servidor**, então continuam no ar mesmo se o fornecedor apagar o álbum.
 Álbuns já importados são marcados e pulados para não duplicar.
 
