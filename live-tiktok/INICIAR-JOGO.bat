@@ -26,11 +26,9 @@ if not exist node_modules (
 
 echo.
 set /p USUARIO=Digite seu usuario do TikTok (sem o @) ou aperte ENTER para so testar: 
-if "%USUARIO%"=="" (
-  start "" "http://localhost:8080/?demo"
-) else (
-  start "" "http://localhost:8080"
-)
+if "%USUARIO%"=="" (set "URL=http://localhost:8080/?demo") else (set "URL=http://localhost:8080")
+rem Abre o jogo numa janela propria, em pe (9:16), pronta para "Captura de janela" no LIVE Studio
+start "" powershell -NoProfile -WindowStyle Hidden -Command "Start-Sleep 3; try { Start-Process msedge -ArgumentList '--app=%URL%','--window-size=608,1080' -ErrorAction Stop } catch { Start-Process '%URL%' }"
 echo.
 echo Deixe esta janela ABERTA durante a live. Para parar, feche a janela.
 node server.mjs %USUARIO%

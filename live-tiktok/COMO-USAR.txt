@@ -34,33 +34,18 @@ JEITO FACIL
 - Windows: de dois cliques em INICIAR-JOGO.bat (ele instala tudo sozinho).
 - Mac: de dois cliques em iniciar-jogo-mac.command
   (se o Mac bloquear: clique com o botao direito > Abrir).
-Depois e so seguir o passo 3 de "NA LIVE DE VERDADE" la embaixo.
-
-PRIMEIRA VEZ, JEITO MANUAL (no computador)
-1. Instale o Node.js (versão 20 ou mais nova): https://nodejs.org
-2. Abra o terminal nesta pasta (live-tiktok) e rode:
-     npm install
-
-TESTAR SEM LIVE
-     node server.mjs
-   Abra no navegador:  http://localhost:8080/?demo   (plateia falsa automática)
-   Ou http://localhost:8080 e use as teclas:
-     1 / 2  = alguém entra no time azul / vermelho
-     C = comentário   L = curtidas   F = seguir   S = compartilhar
-     N = alguém chegou na live
-     G = rosas   M = meteoro   J = relâmpago   D = dragão   B = invocação suprema
-     E = evento surpresa agora   R = pular pra próxima rodada
-     Shift+Z = apagar placar, metas, destaques e níveis salvos (começar do zero)
-
-NA LIVE DE VERDADE
-1. Comece a live (TikTok LIVE Studio no PC, ou OBS se a sua conta tiver chave de transmissão).
-2. Rode, trocando pelo seu @ (sem o @):
-     node server.mjs seu_usuario
-   Ele espera a live abrir e conecta sozinho.
-3. No LIVE Studio / OBS, adicione uma fonte "Navegador" / "Link" com:
-     URL: http://localhost:8080
-     Tamanho: 1080 x 1920 (vertical)
-   (se a sua live for horizontal, use 1920x1080 que o jogo se ajusta no meio)
+Depois e so seguir o passo 3 de "NA LIVE DE VERDADE (TikTok LIVE Studio no PC)
+1. Dê dois cliques em INICIAR-JOGO.bat, digite seu usuário (sem @) e aperte ENTER.
+   Abre uma janela em pé chamada "Guerra de Times" com o jogo. NÃO feche nem
+   minimize essa janela, nem a janela preta.
+   Quando a live estiver no ar, a janela preta mostra "CONECTADO na live".
+2. PARA OS ESPECTADORES VEREM O JOGO, ele precisa estar na cena da live:
+   no LIVE Studio, na área de Fontes/Cena clique em "+" (Adicionar fonte) e escolha
+   "Captura de janela" (Window Capture). Selecione a janela "Guerra de Times".
+   (Se aparecer a opção "Link" ou "Navegador", pode usar ela com o endereço
+   http://localhost:8080 em vez da captura de janela.)
+3. Arraste os cantos da fonte para o jogo ocupar a tela toda da prévia.
+   O que aparece na prévia do LIVE Studio é o que os espectadores veem.
 
 AJUSTES
 No topo do arquivo jogo.html tem o bloco CFG: duração da rodada, força de cada
